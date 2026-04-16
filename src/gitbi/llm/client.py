@@ -71,6 +71,7 @@ class LLMClient:
                 raise RuntimeError("model did not call the required tool")
             except Exception as e:
                 last_err = e
-                time.sleep(self.backoff_base * (2 ** attempt))
+                if attempt < self.max_retries - 1:
+                    time.sleep(self.backoff_base * (2 ** attempt))
         assert last_err is not None
         raise last_err
