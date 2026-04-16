@@ -9,11 +9,13 @@ from gitbi.git_walker import commit_diff, walk_commits
 from gitbi.llm.client import LLMClient
 from gitbi.llm.extractor import Extractor
 from gitbi.rolling_summary import apply_delta, compact_if_over_ceiling
+from gitbi.embeddings import Embedder, store_embedding
 
 log = logging.getLogger("gitbi.pipeline")
 
 def ingest(*, repo: Path, cfg: Config, store: FactsStore, llm: LLMClient,
            diff_filter: DiffFilter, tracker: CostTracker,
+           embedder: Embedder | None = None,
            limit: int | None = None) -> int:
     watermark = store.watermark()
     processed = 0
@@ -55,6 +57,14 @@ def ingest(*, repo: Path, cfg: Config, store: FactsStore, llm: LLMClient,
 
         # persist
         store.replace_facts_for_commit(commit.sha, resp.facts)
+        fact_rows = store.conn.execute(
+            "SELECT id, summary, detail FROM facts WHERE commit_sha=? ORDER BY id",
+            (commit.sha,),
+        ).fetchall()
+        if embedder is not None:
+            for fid, summary, detail in fact_rows:
+                text = summary + ("\n" + detail if detail else "")
+                store_embedding(store.conn, fid, embedder.embed(text))
         for sub in resp.subsystem_updates:
             store.upsert_subsystem(sub, seen_sha=commit.sha)
         rolling = compact_if_over_ceiling(

@@ -82,3 +82,23 @@ def test_ingest_respects_budget(tmp_path: Path):
                    diff_filter=DiffFilter(cfg.excluded_suffixes, cfg.excluded_paths, cfg.max_diff_bytes),
                    tracker=tracker)
     assert n < 20  # budget stopped it early
+
+def test_ingest_populates_embeddings(tmp_path: Path):
+    repo = build_synthetic_repo(tmp_path)
+    cfg = _cfg()
+    db = tmp_path / "state.db"
+    fake = FakeAnthropic(tool_responses=_fake_responses(20))
+    from gitbi.embeddings import Embedder
+    with connect(db) as conn:
+        apply_migrations(conn)
+        store = FactsStore(conn)
+        client = LLMClient(anthropic=fake, model=cfg.extract_model, backoff_base=0)
+        ingest(
+            repo=repo, cfg=cfg, store=store, llm=client,
+            diff_filter=DiffFilter(cfg.excluded_suffixes, cfg.excluded_paths, cfg.max_diff_bytes),
+            tracker=CostTracker(budget_usd=None),
+            embedder=Embedder(),
+        )
+        n_emb = conn.execute("SELECT COUNT(*) FROM embeddings").fetchone()[0]
+        n_facts = conn.execute("SELECT COUNT(*) FROM facts").fetchone()[0]
+    assert n_emb == n_facts > 0
