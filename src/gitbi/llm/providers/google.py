@@ -101,8 +101,14 @@ class GoogleProvider:
         )
 
         # Extract function call from the response
+        finish_reasons: list[str] = []
+        text_fragments: list[str] = []
         for cand in resp.candidates or []:
-            for part in cand.content.parts:
+            fr = getattr(cand, "finish_reason", None)
+            if fr is not None:
+                finish_reasons.append(str(fr))
+            parts = getattr(cand.content, "parts", None) or []
+            for part in parts:
                 fc = getattr(part, "function_call", None)
                 if fc and fc.name == tool_name:
                     args = dict(fc.args) if fc.args else {}
@@ -119,4 +125,20 @@ class GoogleProvider:
                         ),
                         model=model,
                     )
-        raise RuntimeError("google model did not call the required tool")
+                text = getattr(part, "text", None)
+                if text:
+                    text_fragments.append(text)
+
+        usage_md = getattr(resp, "usage_metadata", None)
+        out_tokens = getattr(usage_md, "candidates_token_count", 0) or 0
+        detail = (
+            f"finish_reason={finish_reasons or '?'}, "
+            f"output_tokens={out_tokens}/{max_tokens}"
+        )
+        if text_fragments:
+            preview = " ".join(text_fragments)[:200]
+            detail += f", text_preview={preview!r}"
+        raise RuntimeError(
+            f"google model did not call the required tool ({detail}). "
+            "If finish_reason is MAX_TOKENS, raise max_tokens or shorten the prompt."
+        )

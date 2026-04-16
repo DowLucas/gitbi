@@ -1,7 +1,9 @@
 from __future__ import annotations
+
 import json
 import time
 from pathlib import Path
+
 from gitbi.facts_store import FactsStore
 from gitbi.llm.client import LLMClient
 from gitbi.llm.prompts import ROLLUP_SYSTEM
@@ -38,7 +40,7 @@ def _run_one(llm: LLMClient, kind_label: str, payload: str, user_preamble: str) 
         tool_name="write_rollup",
         tool_schema=_TOOL_SCHEMA,
         cache_system=True,
-        max_tokens=4000,
+        max_tokens=8192,
     )
     md = str(res.arguments["markdown"])
     return md
