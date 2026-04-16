@@ -1,5 +1,33 @@
 from dataclasses import dataclass, field
-from gitbi.llm.providers.google import GoogleProvider
+
+from gitbi.llm.providers.google import GoogleProvider, _to_gemini_schema
+
+
+def test_to_gemini_schema_converts_nullable_union():
+    src = {
+        "type": "object",
+        "properties": {
+            "subsystem": {"type": ["string", "null"]},
+            "confidence": {"type": "number"},
+            "facts": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {"detail": {"type": ["string", "null"]}},
+                },
+            },
+        },
+        "required": ["facts"],
+    }
+    out = _to_gemini_schema(src)
+    assert out["type"] == "OBJECT"
+    assert out["properties"]["subsystem"] == {"type": "STRING", "nullable": True}
+    assert out["properties"]["confidence"] == {"type": "NUMBER"}
+    assert out["properties"]["facts"]["type"] == "ARRAY"
+    assert out["properties"]["facts"]["items"]["properties"]["detail"] == {
+        "type": "STRING", "nullable": True,
+    }
+    assert out["required"] == ["facts"]
 
 
 @dataclass

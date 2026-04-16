@@ -5,6 +5,41 @@ from typing import Any
 
 from gitbi.llm.providers.base import ToolCallResult, Usage
 
+_TYPE_MAP = {
+    "string": "STRING", "number": "NUMBER", "integer": "INTEGER",
+    "boolean": "BOOLEAN", "array": "ARRAY", "object": "OBJECT", "null": "NULL",
+}
+
+
+def _to_gemini_schema(node: Any) -> Any:
+    """Convert JSON-Schema-ish dicts into Gemini's OpenAPI 3.0 schema subset.
+
+    - type: ["X", "null"] → type: "X_UPPER", nullable: True
+    - type: "x" → type: "X_UPPER"
+    - recurses into properties and items
+    """
+    if not isinstance(node, dict):
+        return node
+    out: dict[str, Any] = {}
+    for k, v in node.items():
+        if k == "type":
+            if isinstance(v, list):
+                non_null = [t for t in v if t != "null"]
+                has_null = "null" in v
+                primary = non_null[0] if non_null else "null"
+                out["type"] = _TYPE_MAP.get(primary, primary.upper())
+                if has_null and non_null:
+                    out["nullable"] = True
+            else:
+                out["type"] = _TYPE_MAP.get(v, v.upper() if isinstance(v, str) else v)
+        elif k == "properties" and isinstance(v, dict):
+            out["properties"] = {pk: _to_gemini_schema(pv) for pk, pv in v.items()}
+        elif k == "items":
+            out["items"] = _to_gemini_schema(v)
+        else:
+            out[k] = v
+    return out
+
 
 class GoogleProvider:
     """Gemini provider via google-genai.
@@ -38,7 +73,7 @@ class GoogleProvider:
         fn_decl = types.FunctionDeclaration(
             name=tool_name,
             description="Structured output",
-            parameters=tool_schema,
+            parameters=_to_gemini_schema(tool_schema),
         )
         tool = types.Tool(function_declarations=[fn_decl])
 
