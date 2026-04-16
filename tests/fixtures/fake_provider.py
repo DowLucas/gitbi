@@ -1,7 +1,10 @@
 from __future__ import annotations
+
 from dataclasses import dataclass, field
 from typing import Any
+
 from gitbi.llm.providers.base import ToolCallResult, Usage
+
 
 @dataclass
 class FakeProvider:
@@ -17,4 +20,6 @@ class FakeProvider:
             "cache_system": cache_system, "max_tokens": max_tokens,
         }
         args = self.tool_responses.pop(0)
-        return ToolCallResult(arguments=dict(args), usage=Usage(input_tokens=100, output_tokens=50), model=model)
+        return ToolCallResult(
+            arguments=dict(args), usage=Usage(input_tokens=100, output_tokens=50), model=model
+        )

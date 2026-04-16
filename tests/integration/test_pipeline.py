@@ -1,15 +1,17 @@
-from pathlib import Path
-from gitbi.config import Config, DEFAULT_CONFIG_TOML
 import tomllib
+from pathlib import Path
+
+from gitbi.config import DEFAULT_CONFIG_TOML, Config
+from gitbi.cost import CostTracker
 from gitbi.db.connection import connect
 from gitbi.db.migrations import apply_migrations
-from gitbi.facts_store import FactsStore
-from gitbi.pipeline import ingest
-from gitbi.cost import CostTracker
 from gitbi.diff_filter import DiffFilter
+from gitbi.facts_store import FactsStore
 from gitbi.llm.client import LLMClient
+from gitbi.pipeline import ingest
 from tests.fixtures.fake_provider import FakeProvider
 from tests.fixtures.synthetic_repo import build_synthetic_repo
+
 
 def _cfg() -> Config:
     return Config(**tomllib.loads(DEFAULT_CONFIG_TOML))
@@ -53,17 +55,17 @@ def test_ingest_resumes_from_watermark(tmp_path: Path):
         apply_migrations(conn)
         store = FactsStore(conn)
         client = LLMClient(provider=fp1, model=cfg.extract_model, backoff_base=0)
+        df = DiffFilter(cfg.excluded_suffixes, cfg.excluded_paths, cfg.max_diff_bytes)
         ingest(repo=repo, cfg=cfg, store=store, llm=client,
-               diff_filter=DiffFilter(cfg.excluded_suffixes, cfg.excluded_paths, cfg.max_diff_bytes),
-               tracker=CostTracker(budget_usd=None), limit=5)
+               diff_filter=df, tracker=CostTracker(budget_usd=None), limit=5)
 
     fp2 = FakeProvider(tool_responses=_fake_responses(20))
     with connect(db) as conn:
         store = FactsStore(conn)
         client = LLMClient(provider=fp2, model=cfg.extract_model, backoff_base=0)
+        df2 = DiffFilter(cfg.excluded_suffixes, cfg.excluded_paths, cfg.max_diff_bytes)
         remaining = ingest(repo=repo, cfg=cfg, store=store, llm=client,
-                           diff_filter=DiffFilter(cfg.excluded_suffixes, cfg.excluded_paths, cfg.max_diff_bytes),
-                           tracker=CostTracker(budget_usd=None))
+                           diff_filter=df2, tracker=CostTracker(budget_usd=None))
     assert remaining > 0
     # second run should not consume all the responses since most commits already processed
     assert fp2.tool_responses  # leftover unused responses
@@ -78,9 +80,9 @@ def test_ingest_respects_budget(tmp_path: Path):
         apply_migrations(conn)
         store = FactsStore(conn)
         client = LLMClient(provider=fp, model=cfg.extract_model, backoff_base=0)
+        df3 = DiffFilter(cfg.excluded_suffixes, cfg.excluded_paths, cfg.max_diff_bytes)
         n = ingest(repo=repo, cfg=cfg, store=store, llm=client,
-                   diff_filter=DiffFilter(cfg.excluded_suffixes, cfg.excluded_paths, cfg.max_diff_bytes),
-                   tracker=tracker)
+                   diff_filter=df3, tracker=tracker)
     assert n < 20  # budget stopped it early
 
 def test_ingest_populates_embeddings(tmp_path: Path):

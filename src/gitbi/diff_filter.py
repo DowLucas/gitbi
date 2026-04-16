@@ -13,10 +13,7 @@ class DiffFilter:
         for p in self.excluded_paths:
             if path.startswith(p):
                 return True
-        for s in self.excluded_suffixes:
-            if path.endswith(s):
-                return True
-        return False
+        return any(path.endswith(s) for s in self.excluded_suffixes)
 
     def truncate_diff(self, diff_text: str) -> tuple[str, bool]:
         if len(diff_text.encode("utf-8")) <= self.max_bytes:

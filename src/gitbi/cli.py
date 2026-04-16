@@ -1,7 +1,10 @@
 from __future__ import annotations
+
 from pathlib import Path
+
 import typer
 from rich.console import Console
+
 from gitbi.config import DEFAULT_CONFIG_TOML, load_config
 from gitbi.cost import CostTracker
 from gitbi.db.connection import connect
@@ -32,11 +35,11 @@ def _provider(cfg):
     try:
         return build_provider(cfg.provider)
     except Exception as e:
-        raise typer.BadParameter(str(e))
+        raise typer.BadParameter(str(e)) from e
 
 
 @app.command("init")
-def init_cmd(repo: Path = typer.Argument(..., exists=True, file_okay=False)):
+def init_cmd(repo: Path = typer.Argument(..., exists=True, file_okay=False)):  # noqa: B008
     """Initialize .gitbi/ inside REPO."""
     paths = GitbiPaths(repo).ensure()
     if not paths.config.exists():
@@ -48,9 +51,9 @@ def init_cmd(repo: Path = typer.Argument(..., exists=True, file_okay=False)):
 
 @app.command("ingest")
 def ingest_cmd(
-    repo: Path = typer.Option(..., "--repo", exists=True, file_okay=False),
-    budget_usd: float | None = typer.Option(None, "--budget-usd"),
-    limit: int | None = typer.Option(None, "--limit"),
+    repo: Path = typer.Option(..., "--repo", exists=True, file_okay=False),  # noqa: B008
+    budget_usd: float | None = typer.Option(None, "--budget-usd"),  # noqa: B008
+    limit: int | None = typer.Option(None, "--limit"),  # noqa: B008
     since: str | None = typer.Option(None, "--since", help="Override watermark"),
 ):
     """Run the ingest pipeline."""
@@ -77,7 +80,7 @@ def ingest_cmd(
 
 
 @app.command("rollup")
-def rollup_cmd(repo: Path = typer.Option(..., "--repo", exists=True, file_okay=False)):
+def rollup_cmd(repo: Path = typer.Option(..., "--repo", exists=True, file_okay=False)):  # noqa: B008
     """Regenerate markdown docs from the fact table."""
     paths, cfg = _load_paths_and_config(repo)
     provider = _provider(cfg)
@@ -91,9 +94,9 @@ def rollup_cmd(repo: Path = typer.Option(..., "--repo", exists=True, file_okay=F
 
 @app.command("ask")
 def ask_cmd(
-    question: str = typer.Argument(...),
-    repo: Path = typer.Option(..., "--repo", exists=True, file_okay=False),
-    as_json: bool = typer.Option(False, "--json"),
+    question: str = typer.Argument(...),  # noqa: B008
+    repo: Path = typer.Option(..., "--repo", exists=True, file_okay=False),  # noqa: B008
+    as_json: bool = typer.Option(False, "--json"),  # noqa: B008
 ):
     """Ask a question grounded in the fact table."""
     paths, cfg = _load_paths_and_config(repo)
@@ -113,10 +116,12 @@ def ask_cmd(
 
 
 @app.command("mcp")
-def mcp_cmd(repo: Path = typer.Option(..., "--repo", exists=True, file_okay=False)):
+def mcp_cmd(repo: Path = typer.Option(..., "--repo", exists=True, file_okay=False)):  # noqa: B008
     """Start MCP server over stdio."""
     import sqlite3
+
     import sqlite_vec
+
     from gitbi.mcp_server import run_server
 
     paths, cfg = _load_paths_and_config(repo)
@@ -134,7 +139,7 @@ def mcp_cmd(repo: Path = typer.Option(..., "--repo", exists=True, file_okay=Fals
 
 
 @app.command("status")
-def status_cmd(repo: Path = typer.Option(..., "--repo", exists=True, file_okay=False)):
+def status_cmd(repo: Path = typer.Option(..., "--repo", exists=True, file_okay=False)):  # noqa: B008
     """Show watermark, counts, cost."""
     paths = GitbiPaths(repo)
     if not paths.root.exists():

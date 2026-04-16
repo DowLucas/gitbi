@@ -1,15 +1,17 @@
 from __future__ import annotations
+
 import logging
 from pathlib import Path
+
 from gitbi.config import Config
 from gitbi.cost import BudgetExceeded, CostTracker
 from gitbi.diff_filter import DiffFilter
+from gitbi.embeddings import Embedder, store_embedding
 from gitbi.facts_store import FactsStore
 from gitbi.git_walker import commit_diff, walk_commits
 from gitbi.llm.client import LLMClient
 from gitbi.llm.extractor import Extractor
 from gitbi.rolling_summary import apply_delta, compact_if_over_ceiling
-from gitbi.embeddings import Embedder, store_embedding
 
 log = logging.getLogger("gitbi.pipeline")
 
@@ -72,7 +74,8 @@ def ingest(*, repo: Path, cfg: Config, store: FactsStore, llm: LLMClient,
             cfg.rolling_summary_token_ceiling,
         )
         store.conn.execute(
-            "UPDATE rolling_summary SET text=?, up_to_sha=?, updated_at=strftime('%s','now') WHERE id=1",
+            "UPDATE rolling_summary"
+            " SET text=?, up_to_sha=?, updated_at=strftime('%s','now') WHERE id=1",
             (rolling, commit.sha),
         )
 

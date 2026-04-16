@@ -1,8 +1,11 @@
 from __future__ import annotations
-from enum import Enum
-from pydantic import BaseModel, Field, field_validator
 
-class FactKind(str, Enum):
+from enum import StrEnum
+
+from pydantic import BaseModel, Field
+
+
+class FactKind(StrEnum):
     CAPABILITY_ADDED = "capability_added"
     CAPABILITY_CHANGED = "capability_changed"
     CAPABILITY_REMOVED = "capability_removed"

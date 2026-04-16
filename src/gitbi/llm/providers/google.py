@@ -1,6 +1,8 @@
 from __future__ import annotations
+
 import os
 from typing import Any
+
 from gitbi.llm.providers.base import ToolCallResult, Usage
 
 
@@ -76,7 +78,9 @@ class GoogleProvider:
                             input_tokens=getattr(usage_md, "prompt_token_count", 0) or 0,
                             output_tokens=getattr(usage_md, "candidates_token_count", 0) or 0,
                             cache_creation_input_tokens=0,
-                            cache_read_input_tokens=getattr(usage_md, "cached_content_token_count", 0) or 0,
+                            cache_read_input_tokens=(
+                                getattr(usage_md, "cached_content_token_count", 0) or 0
+                            ),
                         ),
                         model=model,
                     )
