@@ -2,10 +2,14 @@ from __future__ import annotations
 
 import tomllib
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
 DEFAULT_CONFIG_TOML = """\
+provider = "anthropic"
+# For Google: provider = "google"; extract_model = "gemini-2.5-flash";
+#             rollup_model = "gemini-2.5-pro"; answer_model = "gemini-2.5-flash"
 extract_model = "claude-sonnet-4-6"
 rollup_model = "claude-opus-4-7"
 answer_model = "claude-sonnet-4-6"
@@ -25,6 +29,7 @@ excluded_paths = [
 
 
 class Config(BaseModel):
+    provider: Literal["anthropic", "google"] = "anthropic"
     extract_model: str
     rollup_model: str
     answer_model: str

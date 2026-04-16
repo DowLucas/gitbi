@@ -1,0 +1,83 @@
+from __future__ import annotations
+import os
+from typing import Any
+from gitbi.llm.providers.base import ToolCallResult, Usage
+
+
+class GoogleProvider:
+    """Gemini provider via google-genai.
+
+    Gemini supports function calling for structured output. We declare a single
+    function with the caller's JSON schema and force the model to call it.
+
+    Prompt caching: Gemini has implicit context caching automatically; we don't
+    inject cache_control headers. The `cache_system` arg is accepted and ignored.
+    """
+
+    name = "google"
+
+    def __init__(self, client: Any | None = None):
+        if client is None:
+            from google import genai
+            api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+            if not api_key:
+                raise RuntimeError(
+                    "GEMINI_API_KEY or GOOGLE_API_KEY must be set for GoogleProvider"
+                )
+            client = genai.Client(api_key=api_key)
+        self._client = client
+
+    def call_tool(self, *, model, system, messages, tool_name, tool_schema,
+                  cache_system, max_tokens) -> ToolCallResult:
+        # Build function declaration from tool schema.
+        # Gemini's FunctionDeclaration accepts a parameters schema.
+        from google.genai import types
+
+        fn_decl = types.FunctionDeclaration(
+            name=tool_name,
+            description="Structured output",
+            parameters=tool_schema,
+        )
+        tool = types.Tool(function_declarations=[fn_decl])
+
+        # Combine messages into a single contents list; prepend system as the first
+        # user turn (Gemini doesn't have a dedicated "system" role in the same way;
+        # system_instruction in config handles it).
+        contents = []
+        for m in messages:
+            role = "user" if m["role"] == "user" else "model"
+            contents.append(types.Content(role=role, parts=[types.Part(text=m["content"])]))
+
+        cfg = types.GenerateContentConfig(
+            system_instruction=system,
+            tools=[tool],
+            tool_config=types.ToolConfig(
+                function_calling_config=types.FunctionCallingConfig(
+                    mode="ANY", allowed_function_names=[tool_name],
+                )
+            ),
+            max_output_tokens=max_tokens,
+        )
+
+        resp = self._client.models.generate_content(
+            model=model, contents=contents, config=cfg,
+        )
+
+        # Extract function call from the response
+        for cand in resp.candidates or []:
+            for part in cand.content.parts:
+                fc = getattr(part, "function_call", None)
+                if fc and fc.name == tool_name:
+                    args = dict(fc.args) if fc.args else {}
+                    usage_md = getattr(resp, "usage_metadata", None)
+                    return ToolCallResult(
+                        arguments=args,
+                        usage=Usage(
+                            input_tokens=getattr(usage_md, "prompt_token_count", 0) or 0,
+                            output_tokens=getattr(usage_md, "candidates_token_count", 0) or 0,
+                            cache_creation_input_tokens=0,
+                            cache_read_input_tokens=getattr(usage_md, "cached_content_token_count", 0) or 0,
+                        ),
+                        model=model,
+                    )
+        raise RuntimeError("google model did not call the required tool")

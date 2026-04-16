@@ -7,6 +7,11 @@ PRICES: dict[str, dict[str, float]] = {
                           "cache_write": 3.75, "cache_read": 0.30},
     "claude-opus-4-7":   {"input": 15.0, "output": 75.0,
                           "cache_write": 18.75, "cache_read": 1.50},
+    # Google Gemini (approximate; verify current pricing)
+    "gemini-2.5-flash":  {"input": 0.30, "output": 2.50,
+                          "cache_write": 0.30, "cache_read": 0.075},
+    "gemini-2.5-pro":    {"input": 1.25, "output": 10.0,
+                          "cache_write": 1.25, "cache_read": 0.3125},
 }
 _DEFAULT = {"input": 3.0, "output": 15.0, "cache_write": 3.75, "cache_read": 0.30}
 

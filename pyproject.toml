@@ -5,6 +5,7 @@ description = "LLM-powered git history BI for single users"
 requires-python = ">=3.13"
 dependencies = [
     "anthropic>=0.40",
+    "google-genai>=0.3",
     "pydantic>=2.9",
     "typer>=0.12",
     "tomli>=2.0; python_version < '3.11'",
