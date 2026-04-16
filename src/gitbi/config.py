@@ -8,8 +8,8 @@ from pydantic import BaseModel, Field
 
 DEFAULT_CONFIG_TOML = """\
 provider = "anthropic"
-# For Google: provider = "google"; extract_model = "gemini-2.5-flash";
-#             rollup_model = "gemini-2.5-pro"; answer_model = "gemini-2.5-flash"
+# For Google: provider = "google"; extract_model = "gemini-2.5-flash-lite";
+#             rollup_model = "gemini-2.5-flash-lite"; answer_model = "gemini-2.5-flash-lite"
 extract_model = "claude-sonnet-4-6"
 rollup_model = "claude-opus-4-7"
 answer_model = "claude-sonnet-4-6"

@@ -56,9 +56,9 @@ answer_model = "claude-sonnet-4-6"
 
 # Google Gemini
 provider = "google"
-extract_model = "gemini-2.5-flash"
-rollup_model = "gemini-2.5-pro"
-answer_model = "gemini-2.5-flash"
+extract_model = "gemini-2.5-flash-lite"
+rollup_model = "gemini-2.5-flash-lite"
+answer_model = "gemini-2.5-flash-lite"
 ```
 
 Embeddings are always local (fastembed, `BAAI/bge-small-en-v1.5`, no API key).
