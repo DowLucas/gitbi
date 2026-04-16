@@ -8,7 +8,7 @@ from gitbi.pipeline import ingest
 from gitbi.cost import CostTracker
 from gitbi.diff_filter import DiffFilter
 from gitbi.llm.client import LLMClient
-from tests.fixtures.fake_anthropic import FakeAnthropic
+from tests.fixtures.fake_provider import FakeProvider
 from tests.fixtures.synthetic_repo import build_synthetic_repo
 
 def _cfg() -> Config:
@@ -25,11 +25,11 @@ def test_ingest_processes_all_commits(tmp_path: Path):
     repo = build_synthetic_repo(tmp_path)
     cfg = _cfg()
     db = tmp_path / "state.db"
-    fake = FakeAnthropic(tool_responses=_fake_responses(20))
+    fp = FakeProvider(tool_responses=_fake_responses(20))
     with connect(db) as conn:
         apply_migrations(conn)
         store = FactsStore(conn)
-        client = LLMClient(anthropic=fake, model=cfg.extract_model, backoff_base=0)
+        client = LLMClient(provider=fp, model=cfg.extract_model, backoff_base=0)
         diff_filter = DiffFilter(
             excluded_suffixes=cfg.excluded_suffixes,
             excluded_paths=cfg.excluded_paths,
@@ -48,36 +48,36 @@ def test_ingest_resumes_from_watermark(tmp_path: Path):
     repo = build_synthetic_repo(tmp_path)
     cfg = _cfg()
     db = tmp_path / "state.db"
-    fake1 = FakeAnthropic(tool_responses=_fake_responses(5))
+    fp1 = FakeProvider(tool_responses=_fake_responses(5))
     with connect(db) as conn:
         apply_migrations(conn)
         store = FactsStore(conn)
-        client = LLMClient(anthropic=fake1, model=cfg.extract_model, backoff_base=0)
+        client = LLMClient(provider=fp1, model=cfg.extract_model, backoff_base=0)
         ingest(repo=repo, cfg=cfg, store=store, llm=client,
                diff_filter=DiffFilter(cfg.excluded_suffixes, cfg.excluded_paths, cfg.max_diff_bytes),
                tracker=CostTracker(budget_usd=None), limit=5)
 
-    fake2 = FakeAnthropic(tool_responses=_fake_responses(20))
+    fp2 = FakeProvider(tool_responses=_fake_responses(20))
     with connect(db) as conn:
         store = FactsStore(conn)
-        client = LLMClient(anthropic=fake2, model=cfg.extract_model, backoff_base=0)
+        client = LLMClient(provider=fp2, model=cfg.extract_model, backoff_base=0)
         remaining = ingest(repo=repo, cfg=cfg, store=store, llm=client,
                            diff_filter=DiffFilter(cfg.excluded_suffixes, cfg.excluded_paths, cfg.max_diff_bytes),
                            tracker=CostTracker(budget_usd=None))
     assert remaining > 0
     # second run should not consume all the responses since most commits already processed
-    assert fake2.tool_responses  # leftover unused responses
+    assert fp2.tool_responses  # leftover unused responses
 
 def test_ingest_respects_budget(tmp_path: Path):
     repo = build_synthetic_repo(tmp_path)
     cfg = _cfg()
     db = tmp_path / "state.db"
-    fake = FakeAnthropic(tool_responses=_fake_responses(20))
+    fp = FakeProvider(tool_responses=_fake_responses(20))
     tracker = CostTracker(budget_usd=0.0001)  # almost nothing
     with connect(db) as conn:
         apply_migrations(conn)
         store = FactsStore(conn)
-        client = LLMClient(anthropic=fake, model=cfg.extract_model, backoff_base=0)
+        client = LLMClient(provider=fp, model=cfg.extract_model, backoff_base=0)
         n = ingest(repo=repo, cfg=cfg, store=store, llm=client,
                    diff_filter=DiffFilter(cfg.excluded_suffixes, cfg.excluded_paths, cfg.max_diff_bytes),
                    tracker=tracker)
@@ -87,12 +87,12 @@ def test_ingest_populates_embeddings(tmp_path: Path):
     repo = build_synthetic_repo(tmp_path)
     cfg = _cfg()
     db = tmp_path / "state.db"
-    fake = FakeAnthropic(tool_responses=_fake_responses(20))
+    fp = FakeProvider(tool_responses=_fake_responses(20))
     from gitbi.embeddings import Embedder
     with connect(db) as conn:
         apply_migrations(conn)
         store = FactsStore(conn)
-        client = LLMClient(anthropic=fake, model=cfg.extract_model, backoff_base=0)
+        client = LLMClient(provider=fp, model=cfg.extract_model, backoff_base=0)
         ingest(
             repo=repo, cfg=cfg, store=store, llm=client,
             diff_filter=DiffFilter(cfg.excluded_suffixes, cfg.excluded_paths, cfg.max_diff_bytes),

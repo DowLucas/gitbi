@@ -7,7 +7,7 @@ from gitbi.facts_store import FactsStore
 from gitbi.llm.client import LLMClient
 from gitbi.llm.rollup import generate_rollups, DEFAULT_ROLLUP_KINDS
 from gitbi.models import CommitMeta, ExtractedFact, FactKind, SubsystemUpdate
-from tests.fixtures.fake_anthropic import FakeAnthropic
+from tests.fixtures.fake_provider import FakeProvider
 
 def _seed(conn):
     store = FactsStore(conn)
@@ -30,7 +30,7 @@ def test_generate_rollups_writes_files(tmp_path: Path):
     docs.mkdir()
     (docs / "subsystems").mkdir()
     db = tmp_path / "state.db"
-    fake = FakeAnthropic(tool_responses=[
+    fp = FakeProvider(tool_responses=[
         {"markdown": "# Capabilities\n- OAuth [aaaaaaa](a" + "a"*39 + ")"},
         {"markdown": "# Architecture\n- auth + billing [aaaaaaa](a" + "a"*39 + ")"},
         {"markdown": "# Changelog\n- 2025-01: added OAuth [aaaaaaa](a" + "a"*39 + ")"},
@@ -41,7 +41,7 @@ def test_generate_rollups_writes_files(tmp_path: Path):
         apply_migrations(conn)
         _seed(conn)
         store = FactsStore(conn)
-        client = LLMClient(anthropic=fake, model=cfg.rollup_model, backoff_base=0)
+        client = LLMClient(provider=fp, model=cfg.rollup_model, backoff_base=0)
         written = generate_rollups(store=store, llm=client, docs_dir=docs)
     assert (docs / "capabilities.md").exists()
     assert (docs / "architecture.md").exists()

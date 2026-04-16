@@ -12,6 +12,7 @@ from gitbi.embeddings import Embedder
 from gitbi.facts_store import FactsStore
 from gitbi.llm.answerer import answer_question
 from gitbi.llm.client import LLMClient
+from gitbi.llm.providers.anthropic import AnthropicProvider
 from gitbi.llm.rollup import generate_rollups
 from gitbi.paths import GitbiPaths
 from gitbi.pipeline import ingest
@@ -28,14 +29,14 @@ def _load_paths_and_config(repo: Path):
     return paths, cfg
 
 
-def _anthropic():
+def _anthropic_provider():
     try:
         from anthropic import Anthropic
     except ImportError as e:
         raise typer.BadParameter("anthropic SDK not installed") from e
     if not os.environ.get("ANTHROPIC_API_KEY"):
         raise typer.BadParameter("ANTHROPIC_API_KEY not set")
-    return Anthropic()
+    return AnthropicProvider(client=Anthropic())
 
 
 @app.command("init")
@@ -60,7 +61,7 @@ def ingest_cmd(
     paths, cfg = _load_paths_and_config(repo)
     if budget_usd is not None:
         cfg = cfg.model_copy(update={"budget_usd": budget_usd})
-    client_raw = _anthropic()
+    provider = _anthropic_provider()
     with connect(paths.db) as conn:
         apply_migrations(conn)
         store = FactsStore(conn)
@@ -70,7 +71,7 @@ def ingest_cmd(
                 "(SELECT ts FROM commits WHERE sha=?)", (since,),
             )
         embedder = Embedder(model=cfg.embedding_model)
-        llm = LLMClient(anthropic=client_raw, model=cfg.extract_model)
+        llm = LLMClient(provider=provider, model=cfg.extract_model)
         df = DiffFilter(cfg.excluded_suffixes, cfg.excluded_paths, cfg.max_diff_bytes)
         tracker = CostTracker(budget_usd=cfg.budget_usd)
         n = ingest(repo=repo, cfg=cfg, store=store, llm=llm,
@@ -83,11 +84,11 @@ def ingest_cmd(
 def rollup_cmd(repo: Path = typer.Option(..., "--repo", exists=True, file_okay=False)):
     """Regenerate markdown docs from the fact table."""
     paths, cfg = _load_paths_and_config(repo)
-    client_raw = _anthropic()
+    provider = _anthropic_provider()
     with connect(paths.db) as conn:
         apply_migrations(conn)
         store = FactsStore(conn)
-        llm = LLMClient(anthropic=client_raw, model=cfg.rollup_model)
+        llm = LLMClient(provider=provider, model=cfg.rollup_model)
         written = generate_rollups(store=store, llm=llm, docs_dir=paths.docs)
     console.print(f"[green]Wrote {len(written)} docs[/]: {', '.join(written)}")
 
@@ -100,11 +101,11 @@ def ask_cmd(
 ):
     """Ask a question grounded in the fact table."""
     paths, cfg = _load_paths_and_config(repo)
-    client_raw = _anthropic()
+    provider = _anthropic_provider()
     with connect(paths.db) as conn:
         store = FactsStore(conn)
         emb = Embedder(model=cfg.embedding_model)
-        llm = LLMClient(anthropic=client_raw, model=cfg.answer_model)
+        llm = LLMClient(provider=provider, model=cfg.answer_model)
         result = answer_question(store=store, embedder=emb, llm=llm, question=question)
     if as_json:
         import json as _json

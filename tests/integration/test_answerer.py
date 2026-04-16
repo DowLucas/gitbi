@@ -6,7 +6,7 @@ from gitbi.embeddings import Embedder, store_embedding
 from gitbi.llm.client import LLMClient
 from gitbi.llm.answerer import answer_question
 from gitbi.models import CommitMeta, ExtractedFact, FactKind
-from tests.fixtures.fake_anthropic import FakeAnthropic
+from tests.fixtures.fake_provider import FakeProvider
 
 def test_answer_with_citations(tmp_path: Path):
     emb = Embedder()
@@ -24,11 +24,11 @@ def test_answer_with_citations(tmp_path: Path):
         store_embedding(conn, ids[0], emb.embed("OAuth login via Google"))
         store.mark_commit_processed(c.sha, model="m", cost_usd=0, cache_hit_tokens=0)
 
-        fake = FakeAnthropic(tool_responses=[{
+        fp = FakeProvider(tool_responses=[{
             "answer": "Users sign in with Google OAuth [aaaaaaa].",
             "citations": ["a"*40],
         }])
-        client = LLMClient(anthropic=fake, model="claude-sonnet-4-6", backoff_base=0)
+        client = LLMClient(provider=fp, model="claude-sonnet-4-6", backoff_base=0)
         out = answer_question(store=store, embedder=emb, llm=client,
                               question="How do users log in?")
     assert "OAuth" in out["answer"]

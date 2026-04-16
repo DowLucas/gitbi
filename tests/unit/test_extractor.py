@@ -1,10 +1,10 @@
 from gitbi.llm.client import LLMClient
 from gitbi.llm.extractor import Extractor
 from gitbi.models import CommitMeta, FactKind
-from tests.fixtures.fake_anthropic import FakeAnthropic
+from tests.fixtures.fake_provider import FakeProvider
 
 def test_extractor_parses_structured_response():
-    fake = FakeAnthropic(tool_responses=[{
+    fp = FakeProvider(tool_responses=[{
         "facts": [
             {"kind": "capability_added", "subsystem": "auth",
              "summary": "Adds OAuth login via Google",
@@ -15,7 +15,7 @@ def test_extractor_parses_structured_response():
         ],
         "rolling_summary_delta": "OAuth login available.",
     }])
-    client = LLMClient(anthropic=fake, model="claude-sonnet-4-6", backoff_base=0)
+    client = LLMClient(provider=fp, model="claude-sonnet-4-6", backoff_base=0)
     ex = Extractor(client=client, known_subsystems=[], rolling_summary="")
     c = CommitMeta(sha="a"*40, parent_sha=None, author="x", ts=1,
                    message="Add OAuth", files=["auth.py"])
