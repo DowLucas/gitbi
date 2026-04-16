@@ -112,6 +112,27 @@ def ask_cmd(
             console.print(f"\n[dim]Citations: {', '.join(c[:7] for c in result['citations'])}[/]")
 
 
+@app.command("mcp")
+def mcp_cmd(repo: Path = typer.Option(..., "--repo", exists=True, file_okay=False)):
+    """Start MCP server over stdio."""
+    import sqlite3
+    import sqlite_vec
+    from gitbi.mcp_server import run_server
+
+    paths, cfg = _load_paths_and_config(repo)
+    provider = _provider(cfg)
+    # long-lived connection outside ctx-manager
+    conn = sqlite3.connect(paths.db)
+    conn.enable_load_extension(True)
+    sqlite_vec.load(conn)
+    conn.enable_load_extension(False)
+    apply_migrations(conn)
+    store = FactsStore(conn)
+    emb = Embedder(model=cfg.embedding_model)
+    llm = LLMClient(provider=provider, model=cfg.answer_model)
+    run_server(store=store, embedder=emb, llm=llm, docs_dir=paths.docs)
+
+
 @app.command("status")
 def status_cmd(repo: Path = typer.Option(..., "--repo", exists=True, file_okay=False)):
     """Show watermark, counts, cost."""
